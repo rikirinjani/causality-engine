@@ -7,6 +7,33 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [1.0.0-rc.2] — Unreleased
+
+Second release candidate. A single engine fix; no API changes.
+
+### Fixed
+
+- **State hash collision on an own `__proto__` key (NCR-2026-001).** The
+  canonical key sort in `src/core/hash.ts` copied keys by plain assignment, so an
+  own `__proto__` data key hit the inherited setter and vanished from the hashed
+  form. Two different worlds could then share a `stateHash`. The key is now
+  copied with `Object.defineProperty`; every other key takes the unchanged path.
+
+### Compatibility
+
+- `stateHash` and `traceHash` values are unchanged for any state that has no own
+  `__proto__` key, so existing saves, replay baselines and checkpoints stay valid.
+  Only state that carries such a key hashes differently, which is the fix.
+- `1.0.0-rc.1` on npm contains the bug. Use `1.0.0-rc.2` or later.
+
+### Added
+
+- Regression tests for the fix, a persistence-equivalence gate
+  (checkpoint → reload → resume matches an uninterrupted run), and a red/green
+  reproducer (`src/poc/proto-complete-repro.ts`).
+
+---
+
 ## [1.0.0-rc.1] — 2026-09-02
 
 First release candidate. The engine architecture is research-frozen; this
@@ -97,4 +124,5 @@ The engine has been research-frozen since P-019. Changes after that point are
 product, packaging, and documentation work; the 12 frozen invariants are
 unchanged.
 
+[1.0.0-rc.2]: https://github.com/rikirinjani/causality-engine/compare/v1.0.0-rc.1...release/1.0.0-rc.2
 [1.0.0-rc.1]: https://github.com/rikirinjani/causality-engine/releases/tag/v1.0.0-rc.1
