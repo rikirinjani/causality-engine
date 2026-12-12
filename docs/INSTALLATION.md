@@ -24,8 +24,8 @@ Download the package from the
 and install it:
 
 ```bash
-curl -LO https://github.com/rikirinjani/causality-engine/releases/download/v1.0.0-rc.1/causality-engine-1.0.0-rc.1.tgz
-npm install ./causality-engine-1.0.0-rc.1.tgz
+curl -LO https://github.com/rikirinjani/causality-engine/releases/download/v1.0.0-rc.2/causality-engine-1.0.0-rc.2.tgz
+npm install ./causality-engine-1.0.0-rc.2.tgz
 ```
 
 Your project must be ESM — add `"type": "module"` to its `package.json`.
@@ -96,8 +96,8 @@ and unzip it at your project root:
 
 ```bash
 cd your-godot-project
-curl -LO https://github.com/rikirinjani/causality-engine/releases/download/v1.0.0-rc.1/causality-engine-godot-addon-1.0.0-rc.1.zip
-unzip causality-engine-godot-addon-1.0.0-rc.1.zip
+curl -LO https://github.com/rikirinjani/causality-engine/releases/download/v1.0.0-rc.2/causality-engine-godot-addon-1.0.0-rc.2.zip
+unzip causality-engine-godot-addon-1.0.0-rc.2.zip
 ```
 
 The zip already contains the `addons/` prefix, so this produces:

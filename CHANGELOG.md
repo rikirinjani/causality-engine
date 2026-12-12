@@ -7,7 +7,7 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
-## [1.0.0-rc.2] — Unreleased
+## [1.0.0-rc.2] — 2026-12-12
 
 Second release candidate. A single engine fix; no API changes.
 
@@ -124,5 +124,5 @@ The engine has been research-frozen since P-019. Changes after that point are
 product, packaging, and documentation work; the 12 frozen invariants are
 unchanged.
 
-[1.0.0-rc.2]: https://github.com/rikirinjani/causality-engine/compare/v1.0.0-rc.1...release/1.0.0-rc.2
+[1.0.0-rc.2]: https://github.com/rikirinjani/causality-engine/releases/tag/v1.0.0-rc.2
 [1.0.0-rc.1]: https://github.com/rikirinjani/causality-engine/releases/tag/v1.0.0-rc.1
