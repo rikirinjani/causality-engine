@@ -109,11 +109,13 @@ The following are explicitly NOT claimed:
 
 ## 7. Historical Lineage
 
-### Deer's Rock → Kronos Engine → Causality Engine
+### Deer's Rock → Kronos Engine → {Causality Engine, Somnium}
 
-**Deer's Rock** was the initial exploration of causal simulation in games. It established the core question: *Can a game world remember and propagate consequences rather than computing them on-demand?* The implementation was exploratory and did not achieve a stable architecture.
+Owner-confirmed hierarchy (2026-12-12): *Deer's Rock is the origin and a component of Kronos. Kronos is the parent. Causality Engine and Somnium are separate descendants of Kronos, and they're siblings.*
 
-**Kronos Engine (KE)** refined Deer's Rock into a deterministic, multi-scale world simulator. KE introduced:
+**Deer's Rock (DR)** is the origin of the line and remains a separate, still-maintained deterministic hospital-operations simulator. KE embeds it as a micro-scale component through its sentinel adapter (`src/sectors/deers-rock-adapter.ts`), and DR also runs on its own. The dependency is one-way: KE consumes DR's built output, and DR does not reference KE or CE. DR has its own record of frozen experiment references, ADRs and a byte-identity regression gate.
+
+**Kronos Engine (KE)** is the parent: a deterministic, multi-scale world simulator that hosts DR as one sector. KE introduced:
 - Seeded PRNG with RNG-state threading
 - WorldState/WorldSnapshot separation
 - Sector contract (immutable tick transforms)
@@ -146,7 +148,7 @@ CE added novel mechanisms not present in KE:
 
 ### Lineage Statement
 
-CE is an architectural descendant of KE, not a renamed KE. The relationship is one of inheritance and deliberate redesign: CE kept KE's deterministic foundations (seeded RNG, pure ticks, snapshot/restore) while replacing KE's Earth-specific content model with a game-agnostic causal architecture. The adapter boundary pattern originated in KE and was refined in CE to support multiple game engines.
+CE is an architectural descendant of KE, not a renamed KE and not a git fork (CE began as a fresh repository). Somnium, a counterfactual fiction engine, is a separate sibling descendant of KE. The relationship is one of inheritance and deliberate redesign: CE kept KE's deterministic foundations (seeded RNG, pure ticks, snapshot/restore) while replacing KE's Earth-specific content model with a game-agnostic causal architecture. The adapter boundary pattern originated in KE and was refined in CE to support multiple game engines.
 
 ---
 
