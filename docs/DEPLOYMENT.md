@@ -229,7 +229,7 @@ godot --path your-project
 Verify the stack:
 
 ```bash
-npm test                  # 767 tests
+npm test                  # 835 tests
 npm run verify:replay     # deterministic replay
 npm run verify:invariants # frozen-invariant spot check
 npm run example           # full loop, in-process

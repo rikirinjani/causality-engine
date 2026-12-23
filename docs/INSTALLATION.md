@@ -29,8 +29,8 @@ Or download the package from the
 and install the file:
 
 ```bash
-curl -LO https://github.com/rikirinjani/causality-engine/releases/download/v1.0.0-rc.2/causality-engine-1.0.0-rc.2.tgz
-npm install ./causality-engine-1.0.0-rc.2.tgz
+curl -LO https://github.com/rikirinjani/causality-engine/releases/download/v1.0.0-rc.3/causality-engine-1.0.0-rc.3.tgz
+npm install ./causality-engine-1.0.0-rc.3.tgz
 ```
 
 Your project must be ESM — add `"type": "module"` to its `package.json`.
@@ -62,7 +62,7 @@ npm pack                 # produces causality-engine-<version>.tgz
 
 </details>
 
-After npm publication this becomes `npm install causality-engine`.
+To use the published package instead, run `npm install causality-engine`.
 
 ### Option B: standalone runtime (any language, including Godot)
 
@@ -101,8 +101,8 @@ and unzip it at your project root:
 
 ```bash
 cd your-godot-project
-curl -LO https://github.com/rikirinjani/causality-engine/releases/download/v1.0.0-rc.2/causality-engine-godot-addon-1.0.0-rc.2.zip
-unzip causality-engine-godot-addon-1.0.0-rc.2.zip
+curl -LO https://github.com/rikirinjani/causality-engine/releases/download/v1.0.0-rc.3/causality-engine-godot-addon-1.0.0-rc.3.zip
+unzip causality-engine-godot-addon-1.0.0-rc.3.zip
 ```
 
 The zip already contains the `addons/` prefix, so this produces:
@@ -208,7 +208,7 @@ not interchangeable.
 ```bash
 cd causality-engine
 
-npm run verify:release   # typecheck + 767 tests + replay + invariants
+npm run verify:release   # typecheck + 835 tests + replay + invariants
 npm run example          # full loop, in-process
 ```
 
