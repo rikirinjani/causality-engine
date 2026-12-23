@@ -1,4 +1,5 @@
 ﻿import type { CausalContribution, Intervention, RegionId, WorldState } from "../core/types.js";
+import { own } from "../core/own.js";
 import { key, record, setRef } from "../core/provenance.js";
 import { WAREHOUSE_ID } from "./content.js";
 
@@ -38,7 +39,7 @@ function destroyStructureEverywhere(
 ): void {
   for (const regionId of Object.keys(state.regions).sort()) {
     const region = state.regions[regionId];
-    const structure = region?.infrastructure[structureId];
+    const structure = region && own(region.infrastructure, structureId);
     if (!region || !structure) continue;
 
     structure.health = 0;
@@ -86,17 +87,17 @@ export const ACTION_SCHEMAS: Record<string, ActionSchema> = {
     action: "destroy_infrastructure",
     allowedTargets: ["infrastructure"],
     immediateEffects(state, i, causeNode) {
-      const region = state.regions[i.location];
+      const region = own(state.regions, i.location);
       if (!region) return { ok: false, errors: [`unknown region ${i.location}`] };
-      const structure = region.infrastructure[i.target.id];
+      const structure = own(region.infrastructure, i.target.id);
       if (!structure) return { ok: false, errors: [`infrastructure ${i.target.id} not found in ${i.location}`] };
       if (structure.health <= 0) return { ok: false, errors: [`infrastructure ${i.target.id} already destroyed`] };
       destroyStructureEverywhere(state, i.target.id, i, causeNode);
       return { ok: true, errors: [] };
     },
     causalContributions(state, i) {
-      const region = state.regions[i.location];
-      const structure = region?.infrastructure[i.target.id];
+      const region = own(state.regions, i.location);
+      const structure = region && own(region.infrastructure, i.target.id);
       if (!structure) return [];
       const out: Array<{ regionId: RegionId; contribution: CausalContribution }> = [];
 
@@ -129,11 +130,11 @@ export const ACTION_SCHEMAS: Record<string, ActionSchema> = {
     action: "kill_entity",
     allowedTargets: ["entity"],
     immediateEffects(state, i, causeNode) {
-      const target = state.entities[i.target.id];
+      const target = own(state.entities, i.target.id);
       if (!target) return { ok: false, errors: [`entity ${i.target.id} not found`] };
       if (target.location !== i.location) return { ok: false, errors: [`entity ${i.target.id} not in ${i.location}`] };
 
-      const region = state.regions[i.location];
+      const region = own(state.regions, i.location);
       if (region) region.population = region.population.filter((eid) => eid !== target.id);
       delete state.entities[target.id];
 
@@ -149,7 +150,7 @@ export const ACTION_SCHEMAS: Record<string, ActionSchema> = {
       return { ok: true, errors: [] };
     },
     causalContributions(state, i) {
-      const target = state.entities[i.target.id];
+      const target = own(state.entities, i.target.id);
       const out: Array<{ regionId: RegionId; contribution: CausalContribution }> = [
         { regionId: i.location, contribution: { domain: "faction", pressure: 0.3, valence: +1, scope: "regional" } },
       ];
@@ -171,7 +172,7 @@ export const ACTION_SCHEMAS: Record<string, ActionSchema> = {
     action: "hold_public_rally",
     allowedTargets: ["region"],
     immediateEffects(state, i, causeNode) {
-      const region = state.regions[i.target.id];
+      const region = own(state.regions, i.target.id);
       if (!region) return { ok: false, errors: [`unknown region ${i.target.id}`] };
       if (i.target.id !== i.location) return { ok: false, errors: [`rally target must equal location`] };
       record(state, {
@@ -203,7 +204,7 @@ export const ACTION_SCHEMAS: Record<string, ActionSchema> = {
     action: "grant_merchant_subsidy",
     allowedTargets: ["region"],
     immediateEffects(state, i, causeNode) {
-      const region = state.regions[i.target.id];
+      const region = own(state.regions, i.target.id);
       if (!region) return { ok: false, errors: [`unknown region ${i.target.id}`] };
       if (i.target.id !== i.location) return { ok: false, errors: [`subsidy target must equal location`] };
 
