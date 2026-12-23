@@ -55,8 +55,9 @@ export function createDeliveryState(): DeliveryState {
 }
 
 export function registerConsumer(delivery: DeliveryState, consumerId: string): ConsumerChannel {
-  const existing = delivery.channels[consumerId];
-  if (existing) return existing;
+  // Own properties only: "constructor", "toString" and "__proto__" are legal ids, and a plain
+  // read would find the built-in inherited from Object.prototype instead (NCR-2026-002).
+  if (Object.hasOwn(delivery.channels, consumerId)) return delivery.channels[consumerId]!;
   const channel: ConsumerChannel = {
     consumerId,
     acked: { ...CURSOR_START },
@@ -65,7 +66,10 @@ export function registerConsumer(delivery: DeliveryState, consumerId: string): C
     connected: true,
     timelineId: null,
   };
-  delivery.channels[consumerId] = channel;
+  // Plain assignment to "__proto__" would set the prototype rather than store the channel.
+  Object.defineProperty(delivery.channels, consumerId, {
+    value: channel, enumerable: true, writable: true, configurable: true,
+  });
   return channel;
 }
 
