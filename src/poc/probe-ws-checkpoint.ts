@@ -36,7 +36,7 @@ async function main() {
   ws.send(JSON.stringify({ type: "checkpoint" }));
   const cp = await wait("checkpointed");
   console.log("checkpoint round-trip ms:", Date.now() - t0);
-  console.log("checkpoint length:", String(cp["checkpoint"]).length);
+  console.log("checkpoint parts:", cp["parts"]);
   console.log("delivery length:", String(cp["delivery"]).length);
   console.log("PROBE OK");
 

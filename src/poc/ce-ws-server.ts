@@ -18,6 +18,13 @@
  *     {"type":"state-sync"}
  *     {"type":"checkpoint"}
  *     {"type":"restore","checkpoint":"...","delivery":"..."}
+ *     {"type":"explain","quantity":"RF:price:grain"}
+ *     {"type":"fork","checkpointId":"...","discriminator":"B"}
+ *     {"type":"rewind","checkpointId":"..."}
+ *     {"type":"switch-timeline","timelineId":"..."}
+ *     {"type":"list-timelines"}
+ *     {"type":"timeline-info","timelineId":"..."}
+ *     {"type":"compare-timelines","a":"...","b":"..."}
  *     {"type":"ping"}
  *   Server → Client (push):
  *     {"type":"welcome","consumerId","tick","streamSeq","stateHash"}
@@ -26,7 +33,13 @@
  *     {"type":"sync","sync":{...StateSync}}
  *     {"type":"result","ok","errors","interventionSeq"}                (submit reply)
  *     {"type":"advanced","tick","stateHash","traceHash"}
- *     {"type":"checkpointed","checkpoint","delivery"}
+ *     {"type":"checkpoint-part","cid","index","total","part"}          (24 KiB pieces, in order)
+ *     {"type":"checkpointed","cid","delivery","parts"}                 (after the last part)
+ *     {"type":"explanation","quantity","explanation"}
+ *     {"type":"forked"|"rewound"|"switched","ok","timelineId","tick","stateHash"}
+ *     {"type":"timelines","timelines":[{timelineId,origin,tick,stateHash,current,...}]}
+ *     {"type":"timeline-info","timelineId","lineage","tick","stateHash","traceHash"}
+ *     {"type":"comparison","a","b","physicsEqual","stateHashEqual","traceHashEqual"}
  *     {"type":"restored","tick","stateHash"}
  *     {"type":"pong"}
  *
@@ -49,6 +62,7 @@ import {
   poll, ack, stateSync, resync,
   createDeliveryState, registerConsumer,
   serializeDelivery, deserializeDelivery,
+  explain, forkTimeline, rewindTo,
   type Engine, type WorldState, type Intervention, type DeliveryState,
   type PollResult,
 } from "../api/public.js";
@@ -69,14 +83,27 @@ export interface CeWsHandle {
   getWorld(): WorldState;
   getDelivery(): DeliveryState;
   getEngine(): Engine;
+  /** All timeline ids currently registered on the server. */
+  getTimelines(): string[];
+  /** The timeline the server currently simulates. */
+  getCurrentTimelineId(): string;
 }
 
 // ── Runtime (shared world + delivery) ──────────────────────────────────────
 
-interface Runtime {
-  engine: Engine;
+interface TimelineEntry {
   world: WorldState;
+  engine: Engine;
   delivery: DeliveryState;
+}
+
+interface Runtime {
+  /** All timelines in this world, keyed by timelineId. The genesis timeline is created at startup. */
+  timelines: Map<string, TimelineEntry>;
+  /** The timeline the server currently simulates (all submit/advance/snapshot act on it). */
+  currentTimelineId: string;
+  /** Checkpoints created via the checkpoint message, keyed by checkpointId (for fork/rewind). */
+  checkpoints: Map<string, ReturnType<typeof createCheckpoint>>;
   consumerCount: number;
 }
 
@@ -84,7 +111,15 @@ function createRuntime(seed: number): Runtime {
   const engine = createEngine();
   const world = createWorld(makeConfig({ seed }), engine);
   const delivery = createDeliveryState();
-  return { engine, world, delivery, consumerCount: 0 };
+  const timelineId = world.lineage.timelineId;
+  const timelines = new Map<string, TimelineEntry>();
+  timelines.set(timelineId, { world, engine, delivery });
+  return { timelines, currentTimelineId: timelineId, checkpoints: new Map(), consumerCount: 0 };
+}
+
+/** The currently active timeline entry. */
+function current(rt: Runtime): TimelineEntry {
+  return rt.timelines.get(rt.currentTimelineId)!;
 }
 
 // ── Message handling ───────────────────────────────────────────────────────
@@ -101,7 +136,8 @@ function pushForConsumer(rt: Runtime, socket: WebSocket, consumerId: string, lim
   if (socket.bufferedAmount > limit) {
     return;
   }
-  const result: PollResult = poll(rt.world, rt.delivery, consumerId);
+  const entry = current(rt);
+  const result: PollResult = poll(entry.world, entry.delivery, consumerId);
   if (result.status === "deliverable") {
     send(socket, {
       type: "events",
@@ -132,11 +168,12 @@ function handleMessage(rt: Runtime, socket: WebSocket, consumerId: string, raw: 
     case "create-world": {
       const seed = typeof msg["seed"] === "number" ? msg["seed"] : 42;
       const fresh = createRuntime(seed);
-      rt.engine = fresh.engine;
-      rt.world = fresh.world;
-      rt.delivery = fresh.delivery;
-      registerConsumer(rt.delivery, consumerId);
-      send(socket, { type: "result", ok: true, tick: rt.world.tick, stateHash: stateHash(rt.world) });
+      rt.timelines = fresh.timelines;
+      rt.currentTimelineId = fresh.currentTimelineId;
+      rt.checkpoints = fresh.checkpoints;
+      const entry = current(rt);
+      registerConsumer(entry.delivery, consumerId);
+      send(socket, { type: "result", ok: true, tick: entry.world.tick, stateHash: stateHash(entry.world) });
       break;
     }
     case "submit": {
@@ -145,29 +182,32 @@ function handleMessage(rt: Runtime, socket: WebSocket, consumerId: string, raw: 
         send(socket, { type: "result", ok: false, errors: ["missing intervention"] });
         break;
       }
-      const result = submitIntervention(rt.world, intervention, rt.engine);
+      const entry = current(rt);
+      const result = submitIntervention(entry.world, intervention, entry.engine);
       send(socket, {
         type: "result",
         ok: result.ok,
         errors: result.errors,
-        interventionSeq: rt.world.interventionSeq,
+        interventionSeq: entry.world.interventionSeq,
       });
       break;
     }
     case "submit-batch": {
       const interventions = (msg["interventions"] as Intervention[]) ?? [];
-      const results = submitBatch(rt.world, interventions, rt.engine);
+      const entry = current(rt);
+      const results = submitBatch(entry.world, interventions, entry.engine);
       send(socket, { type: "result", ok: true, results });
       break;
     }
     case "advance": {
       const ticks = typeof msg["ticks"] === "number" ? msg["ticks"] : 1;
-      advance(rt.world, rt.engine, ticks);
+      const entry = current(rt);
+      advance(entry.world, entry.engine, ticks);
       send(socket, {
         type: "advanced",
-        tick: rt.world.tick,
-        stateHash: stateHash(rt.world),
-        traceHash: traceHash(rt.world),
+        tick: entry.world.tick,
+        stateHash: stateHash(entry.world),
+        traceHash: traceHash(entry.world),
       });
       // Push any facts this advance produced (delivery order), or an explicit gap.
       pushForConsumer(rt, socket, consumerId, limit);
@@ -175,23 +215,39 @@ function handleMessage(rt: Runtime, socket: WebSocket, consumerId: string, raw: 
     }
     case "ack": {
       const streamSeq = msg["streamSeq"] as number;
-      const result = ack(rt.world, rt.delivery, consumerId, streamSeq);
+      const entry = current(rt);
+      const result = ack(entry.world, entry.delivery, consumerId, streamSeq);
       send(socket, { type: "result", ok: result.ok, cursor: result.cursor, reason: result.reason });
       break;
     }
     case "state-sync": {
-      send(socket, { type: "sync", sync: stateSync(rt.world) });
+      const entry = current(rt);
+      send(socket, { type: "sync", sync: stateSync(entry.world) });
+      break;
+    }
+    case "explain": {
+      // Causal explanation for a tracked quantity (e.g. "RF:price:grain", "MG:hostility").
+      // Uses CE's own attribution; Godot never computes causality.
+      const quantity = msg["quantity"] as string;
+      if (!quantity) {
+        send(socket, { type: "result", ok: false, errors: ["missing quantity"] });
+        break;
+      }
+      const entry = current(rt);
+      const explanation = explain(entry.world, quantity);
+      send(socket, { type: "explanation", quantity, explanation });
       break;
     }
     case "snapshot": {
       // Mirror the HTTP /snapshot projection (regions incl. infrastructure health)
       // so either transport exposes the same state to the game.
-      const snap = snapshot(rt.world);
+      const entry = current(rt);
+      const snap = snapshot(entry.world);
       send(socket, {
         type: "snapshot",
         tick: snap.tick,
-        stateHash: stateHash(rt.world),
-        traceHash: traceHash(rt.world),
+        stateHash: stateHash(entry.world),
+        traceHash: traceHash(entry.world),
         regions: Object.fromEntries(
           Object.entries(snap.regions).map(([id, r]) => [
             id,
@@ -218,14 +274,28 @@ function handleMessage(rt: Runtime, socket: WebSocket, consumerId: string, raw: 
         send(socket, { type: "result", ok: false, errors: ["missing sync"] });
         break;
       }
-      const result = resync(rt.delivery, consumerId, sync);
+      const entry = current(rt);
+      const result = resync(entry.delivery, consumerId, sync);
       send(socket, { type: "result", ok: result.ok, cursor: result.cursor, reason: result.reason });
       break;
     }
     case "checkpoint": {
-      const cp = serializeCheckpoint(createCheckpoint(rt.world, "ws-save"));
-      const dlv = serializeDelivery(rt.delivery);
-      send(socket, { type: "checkpointed", checkpoint: cp, delivery: dlv });
+      const entry = current(rt);
+      const cp = createCheckpoint(entry.world, "ws-save");
+      rt.checkpoints.set(cp.identity.checkpointId, cp);
+      const cpStr = serializeCheckpoint(cp);
+      const dlv = serializeDelivery(entry.delivery);
+      // Godot's WebSocketPeer drops messages above ~64 KiB. The checkpoint grows
+      // with the world (provenance/events), so split it into ~24 KiB chunks that
+      // stay comfortably under the limit; delivery state is small and sent whole.
+      const CHUNK = 24 * 1024;
+      const cid = cp.identity.checkpointId;
+      const parts: string[] = [];
+      for (let i = 0; i < cpStr.length; i += CHUNK) parts.push(cpStr.slice(i, i + CHUNK));
+      parts.forEach((part, index) => {
+        send(socket, { type: "checkpoint-part", cid, index, total: parts.length, part });
+      });
+      send(socket, { type: "checkpointed", cid, delivery: dlv, parts: parts.length });
       break;
     }
     case "restore": {
@@ -236,21 +306,182 @@ function handleMessage(rt: Runtime, socket: WebSocket, consumerId: string, raw: 
         if (!validated.ok) { send(socket, { type: "result", ok: false, errors: ["checkpoint validation failed"] }); break; }
         const restored = restoreCheckpoint(validated.value);
         if (!restored.ok) { send(socket, { type: "result", ok: false, errors: ["restore failed"] }); break; }
-        rt.world = restored.value.world;
-        rt.engine = createEngine();
-        attachEngine(rt.world, rt.engine);
+        const world = restored.value.world;
+        const engine = createEngine();
+        attachEngine(world, engine);
+        let delivery = createDeliveryState();
         if (typeof msg["delivery"] === "string") {
-          rt.delivery = deserializeDelivery(msg["delivery"]);
+          delivery = deserializeDelivery(msg["delivery"]);
         }
-        registerConsumer(rt.delivery, consumerId);
-        send(socket, { type: "restored", tick: rt.world.tick, stateHash: stateHash(rt.world) });
+        registerConsumer(delivery, consumerId);
+        // Restore replaces the CURRENT timeline's world with the restored one.
+        rt.timelines.set(rt.currentTimelineId, { world, engine, delivery });
+        send(socket, { type: "restored", tick: world.tick, stateHash: stateHash(world) });
       } catch (e) {
         send(socket, { type: "result", ok: false, errors: [String(e)] });
       }
       break;
     }
     case "ping": {
-      send(socket, { type: "pong", tick: rt.world.tick, stateHash: stateHash(rt.world) });
+      const entry = current(rt);
+      send(socket, { type: "pong", tick: entry.world.tick, stateHash: stateHash(entry.world) });
+      break;
+    }
+    // ── P-020 branch API ────────────────────────────────────────────────────
+    case "fork": {
+      // Create a new timeline from a stored checkpoint; switch to it.
+      const checkpointId = msg["checkpointId"] as string;
+      const discriminator = (msg["discriminator"] as string) ?? "branch";
+      const cp = rt.checkpoints.get(checkpointId);
+      if (!cp) {
+        send(socket, { type: "result", ok: false, errors: ["unknown checkpointId"] });
+        break;
+      }
+      const forked = forkTimeline(cp, discriminator);
+      if (!forked.ok) {
+        send(socket, { type: "result", ok: false, errors: forked.errors });
+        break;
+      }
+      const { world, engine, timelineId } = forked.value;
+      const delivery = createDeliveryState();
+      registerConsumer(delivery, consumerId);
+      rt.timelines.set(timelineId, { world, engine, delivery });
+      rt.currentTimelineId = timelineId;
+      send(socket, {
+        type: "forked",
+        ok: true,
+        timelineId,
+        parentTimelineId: world.lineage.parentTimelineId,
+        tick: world.tick,
+        stateHash: stateHash(world),
+      });
+      pushForConsumer(rt, socket, consumerId, limit);
+      break;
+    }
+    case "rewind": {
+      // Rewind the CURRENT timeline to a stored checkpoint (abandons its future).
+      const checkpointId = msg["checkpointId"] as string;
+      const cp = rt.checkpoints.get(checkpointId);
+      if (!cp) {
+        send(socket, { type: "result", ok: false, errors: ["unknown checkpointId"] });
+        break;
+      }
+      const entry = current(rt);
+      const rewound = rewindTo(cp, entry.world);
+      if (!rewound.ok) {
+        send(socket, { type: "result", ok: false, errors: rewound.errors });
+        break;
+      }
+      const { world, engine, timelineId, abandonedTimelineId } = rewound.value;
+      const delivery = createDeliveryState();
+      registerConsumer(delivery, consumerId);
+      rt.timelines.set(timelineId, { world, engine, delivery });
+      rt.currentTimelineId = timelineId;
+      send(socket, {
+        type: "rewound",
+        ok: true,
+        timelineId,
+        abandonedTimelineId,
+        tick: world.tick,
+        stateHash: stateHash(world),
+      });
+      pushForConsumer(rt, socket, consumerId, limit);
+      break;
+    }
+    case "switch-timeline": {
+      const timelineId = msg["timelineId"] as string;
+      const target = rt.timelines.get(timelineId);
+      if (!target) {
+        send(socket, { type: "result", ok: false, errors: ["unknown timelineId"] });
+        break;
+      }
+      rt.currentTimelineId = timelineId;
+      registerConsumer(target.delivery, consumerId);
+      send(socket, {
+        type: "switched",
+        ok: true,
+        timelineId,
+        tick: target.world.tick,
+        stateHash: stateHash(target.world),
+      });
+      pushForConsumer(rt, socket, consumerId, limit);
+      break;
+    }
+    case "list-timelines": {
+      const list = [...rt.timelines.entries()].map(([timelineId, entry]) => ({
+        timelineId,
+        origin: entry.world.lineage.origin,
+        parentTimelineId: entry.world.lineage.parentTimelineId,
+        parentCheckpointId: entry.world.lineage.parentCheckpointId,
+        forkTick: entry.world.lineage.forkTick,
+        generation: entry.world.lineage.generation,
+        tick: entry.world.tick,
+        stateHash: stateHash(entry.world),
+        current: timelineId === rt.currentTimelineId,
+      }));
+      send(socket, { type: "timelines", timelines: list });
+      break;
+    }
+    case "timeline-info": {
+      const timelineId = (msg["timelineId"] as string) ?? rt.currentTimelineId;
+      const entry = rt.timelines.get(timelineId);
+      if (!entry) {
+        send(socket, { type: "result", ok: false, errors: ["unknown timelineId"] });
+        break;
+      }
+      send(socket, {
+        type: "timeline-info",
+        timelineId,
+        lineage: entry.world.lineage,
+        tick: entry.world.tick,
+        stateHash: stateHash(entry.world),
+        traceHash: traceHash(entry.world),
+        interventionCount: entry.world.interventionHistory.length,
+        eventCount: entry.world.events.length,
+      });
+      break;
+    }
+    case "compare-timelines": {
+      const aId = msg["a"] as string;
+      const bId = msg["b"] as string;
+      const a = rt.timelines.get(aId);
+      const b = rt.timelines.get(bId);
+      if (!a || !b) {
+        send(socket, { type: "result", ok: false, errors: ["unknown timelineId"] });
+        break;
+      }
+      const physicsEqual =
+        a.world.regions["RF"]?.prices["grain"] === b.world.regions["RF"]?.prices["grain"] &&
+        a.world.regions["RF"]?.stocks["grain"] === b.world.regions["RF"]?.stocks["grain"] &&
+        a.world.relations["MG>RF"] === b.world.relations["MG>RF"];
+      send(socket, {
+        type: "comparison",
+        a: {
+          timelineId: aId,
+          stateHash: stateHash(a.world),
+          traceHash: traceHash(a.world),
+          tick: a.world.tick,
+          grainPrice: a.world.regions["RF"]?.prices["grain"],
+          grainStock: a.world.regions["RF"]?.stocks["grain"],
+          hostility: a.world.relations["MG>RF"],
+          bridgeIntact: (a.world.regions["RF"]?.infrastructure["grain_road"]?.health ?? 0) > 0,
+          eventCount: a.world.events.length,
+        },
+        b: {
+          timelineId: bId,
+          stateHash: stateHash(b.world),
+          traceHash: traceHash(b.world),
+          tick: b.world.tick,
+          grainPrice: b.world.regions["RF"]?.prices["grain"],
+          grainStock: b.world.regions["RF"]?.stocks["grain"],
+          hostility: b.world.relations["MG>RF"],
+          bridgeIntact: (b.world.regions["RF"]?.infrastructure["grain_road"]?.health ?? 0) > 0,
+          eventCount: b.world.events.length,
+        },
+        physicsEqual,
+        stateHashEqual: stateHash(a.world) === stateHash(b.world),
+        traceHashEqual: traceHash(a.world) === traceHash(b.world),
+      });
       break;
     }
     default:
@@ -270,13 +501,15 @@ export function startCeWsServer(opts: CeWsOptions = {}): Promise<CeWsHandle> {
 
   wss.on("connection", (socket) => {
     const consumerId = `ws-${++rt.consumerCount}`;
-    registerConsumer(rt.delivery, consumerId);
+    const entry = current(rt);
+    registerConsumer(entry.delivery, consumerId);
     send(socket, {
       type: "welcome",
       consumerId,
-      tick: rt.world.tick,
-      streamSeq: rt.world.highestEmittedSeq,
-      stateHash: stateHash(rt.world),
+      timelineId: rt.currentTimelineId,
+      tick: entry.world.tick,
+      streamSeq: entry.world.highestEmittedSeq,
+      stateHash: stateHash(entry.world),
     });
     // Catch-up on connect: deliver everything already retained (or an explicit gap).
     pushForConsumer(rt, socket, consumerId, limit);
@@ -287,8 +520,11 @@ export function startCeWsServer(opts: CeWsOptions = {}): Promise<CeWsHandle> {
     socket.on("close", () => {
       // DeliveryState is OUTSIDE WorldState: a disconnect must not touch simulation.
       // Cursor persists; reconnect redelivers from it (at-least-once).
-      const ch = rt.delivery.channels[consumerId];
-      if (ch) ch.connected = false;
+      // The consumer may have moved to another timeline since it connected, so mark all of them.
+      for (const { delivery } of rt.timelines.values()) {
+        const ch = delivery.channels[consumerId];
+        if (ch) ch.connected = false;
+      }
     });
   });
 
@@ -303,9 +539,11 @@ export function startCeWsServer(opts: CeWsOptions = {}): Promise<CeWsHandle> {
           for (const client of wss.clients) client.terminate();
           await new Promise<void>((r) => wss.close(() => r()));
         },
-        getWorld: () => rt.world,
-        getDelivery: () => rt.delivery,
-        getEngine: () => rt.engine,
+        getWorld: () => current(rt).world,
+        getDelivery: () => current(rt).delivery,
+        getEngine: () => current(rt).engine,
+        getTimelines: () => [...rt.timelines.keys()],
+        getCurrentTimelineId: () => rt.currentTimelineId,
       });
     });
   });
