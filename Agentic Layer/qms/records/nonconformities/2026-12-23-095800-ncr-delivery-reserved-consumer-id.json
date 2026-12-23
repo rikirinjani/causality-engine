@@ -1,0 +1,50 @@
+{
+  "ncr_id": "NCR-2026-002",
+  "id": "NCR-2026-002-delivery-reserved-consumer-id",
+  "date": "2026-12-23-095800",
+  "title": "A consumer whose id matches a built-in Object.prototype property name is never registered and receives no events",
+  "trigger": "code_inspection",
+  "severity": "minor",
+  "status": "open",
+  "agent": "orchestrator",
+  "role": "internal-review",
+  "source": "Unattended project inspection on 2026-12-23, reproduced the same day on Kaggle; filed at the owner's request",
+  "affected_component": "src/core/delivery.ts",
+  "affected_versions": "1.0.0-rc.1 and 1.0.0-rc.2 (delivery.ts and its product callers are unchanged between the v1.0.0-rc.1 tag and 05ba1a0)",
+  "evidence": [
+    "src/core/delivery.ts:54: createDeliveryState returns { channels: {} }, a plain object that inherits from Object.prototype",
+    "src/core/delivery.ts:58-59: const existing = delivery.channels[consumerId]; if (existing) return existing; - the lookup also finds inherited properties, so 'constructor', 'toString' and '__proto__' return a built-in instead of creating a channel",
+    "src/core/delivery.ts:112: the built-in has no 'connected' property, so poll returns status 'disconnected'",
+    "Reachable from the public API: createGame({ consumerId }) (src/product/runtime.ts:55-62), the consumerId option in src/product/save.ts:98 and src/product/timeline.ts:69,91, and registerConsumer/poll exported from causality-engine/engine",
+    "Kaggle private kernel rikirinjani/ce-unattended-check version 2, commit 8bf5b66, seed 42, one intervention, 5 ticks, then openEventStream(g).drain():",
+    "  controls 'game' and 'renderer': status events, delivered 8, acked true, own channel true, present after a serializeDelivery round trip, recover() ok",
+    "  'constructor', 'toString', '__proto__': status disconnected, delivered 0, acked false, own channel false, absent after a serializeDelivery round trip, recover() not ok",
+    "No property was added to Object.prototype by recover() in any of the five cases"
+  ],
+  "impact": "A game that uses such a consumer id silently gets no events: createGame does not throw, the stream reports 'disconnected', and recover() does not repair it. Any other id is unaffected. Delivery state is kept outside the world, so stateHash, traceHash, saves and replay are not involved. Likelihood is low because the id is chosen by the integrating developer and the default is 'game'.",
+  "by_inspection_only": [
+    "Other inherited names (for example valueOf, hasOwnProperty) should behave the same way; only the three listed were run",
+    "ack() with a valid streamSeq on such an id would read afterSeq of an undefined cursor and throw a TypeError (delivery.ts:163)",
+    "disconnect()/reconnect() write 'connected' onto the object returned by the lookup (delivery.ts:173-179); for '__proto__' that is Object.prototype itself. Neither function is exported by the package"
+  ],
+  "root_cause": "Channels are stored in an ordinary object keyed by a caller-supplied string, and existence is tested by truthiness of a property read rather than by own-property membership.",
+  "why_1": "registerConsumer treats an inherited built-in as an existing channel.",
+  "why_2": "The channel map is an object literal, not a null-prototype object or a Map.",
+  "why_3": "consumerId has no documented or validated set of allowed values.",
+  "why_4": "NCR-2026-001 corrected the same class of defect in hash.ts only; its residual_risk notes that other prototype-sensitive keys were not in scope, and no sweep of other caller-keyed records followed.",
+  "detection_gap": "No delivery or product test uses a consumer id that collides with an Object.prototype property name.",
+  "corrective_action_required": [
+    "Make the channel lookup own-property only (null-prototype map or Object.hasOwn), including after deserializeDelivery, or reject reserved ids with a clear error",
+    "Make the '__proto__' id work through serialize/deserialize, or reject it explicitly",
+    "Add regression tests for 'constructor', 'toString' and '__proto__' covering drain, ack, recover and a save round trip, with 'game' as control",
+    "Confirm zero stateHash/traceHash drift and the 5404d32e replay baseline after the fix",
+    "Sweep other caller-keyed plain-object records for the same pattern; sortedRecord in src/product/inspect.ts is a candidate and has not been reproduced"
+  ],
+  "workaround": "Use any consumer id that is not a built-in Object.prototype property name.",
+  "disposition": "Open. No engine code changed. Not a blocker for 1.0.0-rc.2; fix planned after rc.2, subject to owner approval because the engine core is frozen.",
+  "linked_records": [
+    "Agentic Layer/qms/records/nonconformities/2026-10-02-012000-ncr-hashing-proto-key.json"
+  ],
+  "verified_by_independent_agent": false,
+  "verdict_of_verification": "Reproduced by the filing agent; no independent verification yet"
+}
