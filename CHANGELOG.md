@@ -7,6 +7,53 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [1.0.0-rc.3] — 2026-12-23
+
+Third release candidate. Two engine fixes and a repaired WebSocket server; no API
+changes. Use this instead of `1.0.0-rc.1` and `1.0.0-rc.2`, which contain both
+engine defects.
+
+### Fixed
+
+- **Actions could name things that do not exist (NCR-2026-003).** An intervention
+  whose region, structure, entity or action was called `__proto__`, `constructor`
+  or another name every JavaScript object inherits could be accepted, or throw a
+  `TypeError`. An accepted one could write onto `Object.prototype` and change the
+  hashes of other worlds in the same process. These names are now refused with the
+  usual error, such as `unknown region __proto__`.
+- **Consumers with such an id got no events (NCR-2026-002).** They were never
+  registered and showed as disconnected. They now work like any other consumer.
+- **WebSocket server (repository only, not in the npm package).** The server
+  behind `npm run serve` lacked the explain, fork, rewind and timeline messages that
+  the Godot addon sends and the docs describe. They are restored.
+
+### Changed
+
+- **WebSocket server:** a checkpoint now arrives as `checkpoint-part` messages
+  followed by `checkpointed` with `cid` and `parts`. `checkpointed` no longer
+  carries the checkpoint itself. The Godot addon already handles this; a client of
+  your own that reads `checkpointed.checkpoint` needs updating.
+
+### Compatibility
+
+- `stateHash` and `traceHash` values are unchanged for normal ids, so existing
+  saves, replay baselines and checkpoints stay valid.
+- The Godot addon code is unchanged since `1.0.0-rc.2`.
+
+### Known issues
+
+- `inspect()` leaves out a relation named `__proto__`.
+- `explain()` reports `incomplete: true` for a quantity named after an inherited
+  property, such as `constructor`.
+- The older demo adapter `src/poc/godot/ce_ws_adapter.gd` cannot save with the
+  restored server. Use the addon.
+
+### Added
+
+- Regression tests for both fixes and for the restored server messages.
+
+---
+
 ## [1.0.0-rc.2] — 2026-12-23
 
 Second release candidate. A single engine fix; no API changes.
@@ -126,5 +173,6 @@ The engine has been research-frozen since P-019. Changes after that point are
 product, packaging, and documentation work; the 12 frozen invariants are
 unchanged.
 
+[1.0.0-rc.3]: https://github.com/rikirinjani/causality-engine/releases/tag/v1.0.0-rc.3
 [1.0.0-rc.2]: https://github.com/rikirinjani/causality-engine/releases/tag/v1.0.0-rc.2
 [1.0.0-rc.1]: https://github.com/rikirinjani/causality-engine/releases/tag/v1.0.0-rc.1
