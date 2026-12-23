@@ -208,7 +208,7 @@ not interchangeable.
 ```bash
 cd causality-engine
 
-npm run verify:release   # typecheck + 746 tests + replay + invariants
+npm run verify:release   # typecheck + 767 tests + replay + invariants
 npm run example          # full loop, in-process
 ```
 

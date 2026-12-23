@@ -7,12 +7,14 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
-## [1.0.0-rc.2] — 2026-12-12
+## [1.0.0-rc.2] — 2026-12-23
 
 Second release candidate. A single engine fix; no API changes.
 
 ### Fixed
 
+- **Installation guide.** It said CE was not on npm. It now leads with
+  `npm install causality-engine`.
 - **State hash collision on an own `__proto__` key (NCR-2026-001).** The
   canonical key sort in `src/core/hash.ts` copied keys by plain assignment, so an
   own `__proto__` data key hit the inherited setter and vanished from the hashed
