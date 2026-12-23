@@ -1,0 +1,55 @@
+{
+  "ncr_id": "NCR-2026-003",
+  "id": "NCR-2026-003-intervention-inherited-names",
+  "date": "2026-12-23-125535",
+  "title": "An intervention naming an inherited Object.prototype property is accepted, and can change the results of other worlds in the same process",
+  "trigger": "defect_sweep",
+  "severity": "major",
+  "status": "resolved",
+  "agent": "orchestrator",
+  "role": "internal-review",
+  "source": "Sweep listed as a corrective action of NCR-2026-002, reproduced on Kaggle on 2026-12-23; filed and fixed at the owner's request",
+  "affected_component": "src/game/interventions.ts, src/core/world.ts (submitIntervention), src/core/propagation.ts (addPending)",
+  "affected_versions": "1.0.0-rc.1 and 1.0.0-rc.2 (src/game and src/core/propagation.ts are unchanged since the v1.0.0-rc.1 tag)",
+  "evidence": [
+    "src/game/interventions.ts tests existence with state.regions[i.location], region.infrastructure[i.target.id] and state.entities[i.target.id]; these reads also find names inherited from Object.prototype",
+    "src/core/propagation.ts:210: state.pendingContributions[regionId] ?? (...) returns Object.prototype for '__proto__' and the Object function for 'constructor'; line 221 then writes the pressure entry onto it",
+    "Kaggle private kernel rikirinjani/ce-ncr-002-sweep version 1, commit ba50e0a, Node 22.23.4, one process per case. The reference scenario (seed 42, grain_road destroyed, 5 ticks) was run before and after one bad action in a separate world:",
+    "  no bad action (control): stateHash 5404d32e6ca92e9e before and after",
+    "  hold_public_rally on region '__proto__': accepted; 'civic' appears on Object.prototype; the reference scenario then gives stateHash cfaaf122cb791da7 and traceHash 88c4a85d536edbbe instead of 5404d32e6ca92e9e and 9260dabe8548b686",
+    "  destroy_infrastructure on '__proto__' in RF: accepted; 'health' appears on Object.prototype; the reference scenario is unchanged",
+    "Kaggle private kernel rikirinjani/ce-ncr-002-check version 1: hold_public_rally and destroy_infrastructure on 'constructor' are accepted and write onto the global Object function; grant_merchant_subsidy on 'constructor' or '__proto__', and destroy_infrastructure with location 'constructor', throw a TypeError instead of returning an error; an ordinary unknown region is refused correctly"
+  ],
+  "impact": "Determinism is broken for every world in the process after one accepted bad action, until the process restarts. The caller gets ok: true. Actions that throw can end a host that does not catch errors. Normal ids are unaffected, so existing results, saves and the replay baseline stay valid. Likelihood is low when the game chooses the ids, and higher where ids come from players or other programs without checks. The bundled WebSocket server listens on 127.0.0.1 only.",
+  "root_cause": "Records keyed by caller-supplied strings are ordinary objects, and existence is tested by a property read rather than own-property membership.",
+  "why_1": "The region, structure and entity checks treat inherited built-ins as existing content.",
+  "why_2": "addPending trusts regionId and writes through whatever object the lookup returns.",
+  "why_3": "src/product/catalog.ts already checks action names with hasOwnProperty, but the same rule was not applied to target and location ids or in submitIntervention.",
+  "why_4": "NCR-2026-001 fixed the same class of defect in one file without a sweep of the others.",
+  "detection_gap": "Unknown-id tests use ordinary strings only, and no test checks that one world leaves another world in the same process unchanged after a rejected action.",
+  "corrective_action_required": [
+    "Use own-property lookups for regions, structures, entities and action schemas, so inherited names are refused with the existing error messages",
+    "Make addPending read and create buckets as own properties only, as a second layer for ids that arrive through a loaded save",
+    "Add regression tests for refusal, unchanged world hashes, no writes to Object.prototype or Object, and an unchanged reference scenario in the same process",
+    "Confirm zero stateHash/traceHash drift and the 5404d32e replay baseline"
+  ],
+  "workaround": "Before submitting an action, check with Object.hasOwn that the region, structure or entity id exists in the world.",
+  "linked_records": [
+    "Agentic Layer/qms/records/nonconformities/2026-10-02-012000-ncr-hashing-proto-key.json",
+    "Agentic Layer/qms/records/nonconformities/2026-12-23-095800-ncr-delivery-reserved-consumer-id.json"
+  ],
+  "verified_by_independent_agent": false,
+  "verdict_of_verification": "Fix verified by the filing agent with controls; no independent verification yet",
+  "disposition": "Resolved by a code fix approved by the owner. 1.0.0-rc.2 does not contain the fix.",
+  "resolution": {
+    "date": "2026-12-23",
+    "status": "resolved",
+    "fix_commit": "59fbfcb62a3b764a19c3e63067377b9f4eee96fb",
+    "fix": "New helper src/core/own.ts reads own properties only. It is used for region, structure, entity and action-schema lookups on caller-supplied ids, so inherited names are refused with the existing messages. addPending creates and reads its buckets as own properties.",
+    "regression_test": "src/product/inherited-names.test.ts (30 tests: __proto__, constructor, toString and hasOwnProperty in every id position of every action; refusal, unchanged hashes, nothing written to shared objects, unchanged reference scenario in the same process, batch, and a world that really contains such a region)",
+    "verification": "Kaggle private kernel rikirinjani/ce-ncr-003-check version 1 at the fix commit, Node 22.23.4: 804/804 tests; check:dist, verify:replay and verify:invariants pass; replay baseline 5404d32e unchanged. Merged with the NCR-2026-002 fix: 835/835.",
+    "controls": "27 of the 30 tests fail on the old code. With the lookups fixed but the old addPending, the test for a world that contains such a region fails, so the second layer is needed.",
+    "drift_check": "100 games (20 seeds, 5 action orders, 500 accepted actions including kill_entity) give the same digest over all results, stateHash and traceHash on old and new code: 2feecce35b089ebf2683ab66a4335eb77196125c3dfeeb4745eaf9e6655aa848",
+    "residual_risk": "Published versions 1.0.0-rc.1 and 1.0.0-rc.2 still have the defect; the workaround applies to them. By inspection only: explain() with a quantity such as 'constructor' returns explained: false but incomplete: true. inspect() still drops a relation named '__proto__' from its view (see NCR-2026-002)."
+  }
+}

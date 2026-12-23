@@ -207,7 +207,13 @@ export function addPending(
 ): void {
   const cfg = state.config;
   const magnitude = Math.abs(pressure);
-  const bucket = state.pendingContributions[regionId] ?? (state.pendingContributions[regionId] = {});
+  // Own buckets only: writing through an inherited one would reach every world in the process.
+  if (!Object.hasOwn(state.pendingContributions, regionId)) {
+    Object.defineProperty(state.pendingContributions, regionId, {
+      value: {}, enumerable: true, writable: true, configurable: true,
+    });
+  }
+  const bucket = state.pendingContributions[regionId]!;
   const existing = bucket[domain];
   const items: PendingItem[] = existing ? [...existing.items] : [];
 

@@ -16,6 +16,7 @@ import { CURRENT_SCHEMA_VERSION } from "./migration.js";
 import { enforceRetention, EVENT_RETENTION_LIMIT } from "./retention.js";
 import { buildContent } from "../game/content.js";
 import { ACTION_SCHEMAS } from "../game/interventions.js";
+import { own } from "./own.js";
 import { heartbeatEconomy, resolveEconomy } from "../game/economy.js";
 import { heartbeatFactions, resolveFaction } from "../game/factions.js";
 import { heartbeatPopulation } from "../game/population.js";
@@ -111,7 +112,7 @@ export function submitIntervention(
   intervention: Intervention,
   engine: Engine,
 ): { ok: boolean; errors: string[] } {
-  const schema = ACTION_SCHEMAS[intervention.action];
+  const schema = own(ACTION_SCHEMAS, intervention.action);
   if (!schema) return { ok: false, errors: [`unknown action: ${intervention.action}`] };
   if (!schema.allowedTargets.includes(intervention.target.type)) {
     return { ok: false, errors: [`target type ${intervention.target.type} not allowed for ${intervention.action}`] };
