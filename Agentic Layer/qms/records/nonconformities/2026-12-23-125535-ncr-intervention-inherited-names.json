@@ -5,7 +5,7 @@
   "title": "An intervention naming an inherited Object.prototype property is accepted, and can change the results of other worlds in the same process",
   "trigger": "defect_sweep",
   "severity": "major",
-  "status": "open",
+  "status": "resolved",
   "agent": "orchestrator",
   "role": "internal-review",
   "source": "Sweep listed as a corrective action of NCR-2026-002, reproduced on Kaggle on 2026-12-23; filed and fixed at the owner's request",
@@ -39,5 +39,17 @@
     "Agentic Layer/qms/records/nonconformities/2026-12-23-095800-ncr-delivery-reserved-consumer-id.json"
   ],
   "verified_by_independent_agent": false,
-  "verdict_of_verification": "Reproduced by the filing agent; no independent verification yet"
+  "verdict_of_verification": "Fix verified by the filing agent with controls; no independent verification yet",
+  "disposition": "Resolved by a code fix approved by the owner. 1.0.0-rc.2 does not contain the fix.",
+  "resolution": {
+    "date": "2026-12-23",
+    "status": "resolved",
+    "fix_commit": "59fbfcb62a3b764a19c3e63067377b9f4eee96fb",
+    "fix": "New helper src/core/own.ts reads own properties only. It is used for region, structure, entity and action-schema lookups on caller-supplied ids, so inherited names are refused with the existing messages. addPending creates and reads its buckets as own properties.",
+    "regression_test": "src/product/inherited-names.test.ts (30 tests: __proto__, constructor, toString and hasOwnProperty in every id position of every action; refusal, unchanged hashes, nothing written to shared objects, unchanged reference scenario in the same process, batch, and a world that really contains such a region)",
+    "verification": "Kaggle private kernel rikirinjani/ce-ncr-003-check version 1 at the fix commit, Node 22.23.4: 804/804 tests; check:dist, verify:replay and verify:invariants pass; replay baseline 5404d32e unchanged. Merged with the NCR-2026-002 fix: 835/835.",
+    "controls": "27 of the 30 tests fail on the old code. With the lookups fixed but the old addPending, the test for a world that contains such a region fails, so the second layer is needed.",
+    "drift_check": "100 games (20 seeds, 5 action orders, 500 accepted actions including kill_entity) give the same digest over all results, stateHash and traceHash on old and new code: 2feecce35b089ebf2683ab66a4335eb77196125c3dfeeb4745eaf9e6655aa848",
+    "residual_risk": "Published versions 1.0.0-rc.1 and 1.0.0-rc.2 still have the defect; the workaround applies to them. By inspection only: explain() with a quantity such as 'constructor' returns explained: false but incomplete: true. inspect() still drops a relation named '__proto__' from its view (see NCR-2026-002)."
+  }
 }
