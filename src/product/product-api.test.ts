@@ -12,6 +12,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import {
   // runtime
@@ -829,8 +830,7 @@ describe("product — the complete external developer loop", () => {
 
 describe("product — boundary audit", () => {
   it("contains no RNG, no wall-clock, and no causal randomness", () => {
-    const dir = new URL("./", import.meta.url).pathname;
-    const productDir = process.platform === "win32" && dir.startsWith("/") ? dir.slice(1) : dir;
+    const productDir = fileURLToPath(new URL("./", import.meta.url));
 
     const files = readdirSync(productDir).filter((f) => f.endsWith(".ts"));
     expect(files.length).toBeGreaterThan(0);

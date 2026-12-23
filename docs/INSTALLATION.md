@@ -7,11 +7,10 @@ CE ships in two independent pieces. You may need one or both.
 | **CE runtime** | The engine. TypeScript/Node. | Everyone. |
 | **Godot addon** | GDScript client for the runtime. | Godot developers. |
 
-> **Not on npm.** `npm install causality-engine` will fail with a 404.
-> Both pieces are downloadable from the
-> [GitHub release](https://github.com/rikirinjani/causality-engine/releases/latest)
-> — no repository clone needed. The Godot Asset Library submission is also
-> pending.
+> The runtime is on [npm](https://www.npmjs.com/package/causality-engine).
+> Both pieces are also downloadable from the
+> [GitHub releases page](https://github.com/rikirinjani/causality-engine/releases)
+> — no repository clone needed.
 
 ---
 
@@ -19,13 +18,19 @@ CE ships in two independent pieces. You may need one or both.
 
 ### Option A: in-process library (TypeScript / JavaScript games)
 
-Download the package from the
-[latest release](https://github.com/rikirinjani/causality-engine/releases/latest)
-and install it:
+Install it from npm:
 
 ```bash
-curl -LO https://github.com/rikirinjani/causality-engine/releases/download/v1.0.0-rc.1/causality-engine-1.0.0-rc.1.tgz
-npm install ./causality-engine-1.0.0-rc.1.tgz
+npm install causality-engine
+```
+
+Or download the package from the
+[releases page](https://github.com/rikirinjani/causality-engine/releases)
+and install the file:
+
+```bash
+curl -LO https://github.com/rikirinjani/causality-engine/releases/download/v1.0.0-rc.2/causality-engine-1.0.0-rc.2.tgz
+npm install ./causality-engine-1.0.0-rc.2.tgz
 ```
 
 Your project must be ESM — add `"type": "module"` to its `package.json`.
@@ -91,13 +96,13 @@ process must be running wherever the game runs.
 ### Install
 
 Download the addon zip from the
-[latest release](https://github.com/rikirinjani/causality-engine/releases/latest)
+[releases page](https://github.com/rikirinjani/causality-engine/releases)
 and unzip it at your project root:
 
 ```bash
 cd your-godot-project
-curl -LO https://github.com/rikirinjani/causality-engine/releases/download/v1.0.0-rc.1/causality-engine-godot-addon-1.0.0-rc.1.zip
-unzip causality-engine-godot-addon-1.0.0-rc.1.zip
+curl -LO https://github.com/rikirinjani/causality-engine/releases/download/v1.0.0-rc.2/causality-engine-godot-addon-1.0.0-rc.2.zip
+unzip causality-engine-godot-addon-1.0.0-rc.2.zip
 ```
 
 The zip already contains the `addons/` prefix, so this produces:
@@ -203,7 +208,7 @@ not interchangeable.
 ```bash
 cd causality-engine
 
-npm run verify:release   # typecheck + 746 tests + replay + invariants
+npm run verify:release   # typecheck + 767 tests + replay + invariants
 npm run example          # full loop, in-process
 ```
 
@@ -236,9 +241,10 @@ you remove those references too.
 
 ## Troubleshooting
 
-**`npm install causality-engine` returns 404** — CE is not on npm yet. Download
-the tarball from the
-[latest release](https://github.com/rikirinjani/causality-engine/releases/latest)
+**`npm install causality-engine` fails** — check that npm is using the public
+registry (`npm config get registry`). If the registry is blocked, download the
+tarball from the
+[releases page](https://github.com/rikirinjani/causality-engine/releases)
 and install that file instead.
 
 **`connect_to_url failed`** — no runtime at the endpoint. Check `ce.endpoint()`
