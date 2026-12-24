@@ -7,7 +7,7 @@ fix. Not an exhaustive manual.
 
 ## Installation
 
-### `npm install causality-engine` — module not found on import
+### Module not found on import
 
 **Cause:** importing from a path the package does not export.
 

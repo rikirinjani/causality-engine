@@ -6,12 +6,12 @@ Living list of open work items. Completed items move to the bottom archive.
 
 ## Distribution
 
-### [ ] Godot Asset Store — await review
-- Submitted 2026-09-16 on store.godotengine.org (beta), pending moderator review.
+### [ ] Godot Asset Store — update the listing to rc.3
+- Live at https://store.godotengine.org/asset/rikirinjani/causality-engine/ but still offers the rc.1 addon (checked 2026-12-24).
 - On approval: use the store URL as the primary install link in all promotion posts.
 
 ### [ ] Promotion posts for testers (store approval not required for these)
-- r/godot — lead with the explanation-panel GIF ("why did grain price rise?"), CTA: `npm install causality-engine` + store link once approved.
+- r/godot — do not post: its rules ban AI-assisted projects and posts (checked 2026-12-24).
 - r/gameenginedevs — architecture angle: provenance/explain(), authority boundary, determinism story.
 - TIGSource playtesting board — bounded ask: "break the world, tell me if the explanations make sense."
 - itch.io page for the browser demo — zero-friction tester funnel, link from all posts.

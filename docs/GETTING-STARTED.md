@@ -9,8 +9,11 @@ You keep your game engine. CE becomes the authority on what happens in the world
 ## Install
 
 ```bash
-npm install causality-engine
+npm install https://github.com/rikirinjani/causality-engine/releases/download/v1.0.0-rc.3/causality-engine-1.0.0-rc.3.tgz
 ```
+
+The npm registry still has only `1.0.0-rc.1`, which contains known defects fixed in
+`1.0.0-rc.3`, so install from the release for now.
 
 Requires Node 20+.
 
