@@ -7,10 +7,10 @@ CE ships in two independent pieces. You may need one or both.
 | **CE runtime** | The engine. TypeScript/Node. | Everyone. |
 | **Godot addon** | GDScript client for the runtime. | Godot developers. |
 
-> The runtime is on [npm](https://www.npmjs.com/package/causality-engine).
-> Both pieces are also downloadable from the
+> Get both pieces from the
 > [GitHub releases page](https://github.com/rikirinjani/causality-engine/releases)
-> — no repository clone needed.
+> — no repository clone needed. The [npm](https://www.npmjs.com/package/causality-engine)
+> package is still `1.0.0-rc.1`, which contains known defects fixed in `1.0.0-rc.3`.
 
 ---
 
@@ -18,10 +18,10 @@ CE ships in two independent pieces. You may need one or both.
 
 ### Option A: in-process library (TypeScript / JavaScript games)
 
-Install it from npm:
+Install it from the release:
 
 ```bash
-npm install causality-engine
+npm install https://github.com/rikirinjani/causality-engine/releases/download/v1.0.0-rc.3/causality-engine-1.0.0-rc.3.tgz
 ```
 
 Or download the package from the
@@ -61,8 +61,6 @@ npm pack                 # produces causality-engine-<version>.tgz
 ```
 
 </details>
-
-To use the published package instead, run `npm install causality-engine`.
 
 ### Option B: standalone runtime (any language, including Godot)
 
@@ -241,9 +239,8 @@ you remove those references too.
 
 ## Troubleshooting
 
-**`npm install causality-engine` fails** — check that npm is using the public
-registry (`npm config get registry`). If the registry is blocked, download the
-tarball from the
+**Installing from the release URL fails** — check that your network allows
+downloads from GitHub, or download the tarball in a browser from the
 [releases page](https://github.com/rikirinjani/causality-engine/releases)
 and install that file instead.
 
