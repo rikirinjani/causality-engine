@@ -122,7 +122,7 @@ Measured on Apple M4, PoC-scale world (3 regions, 20 entities):
 
 | Metric | Value |
 |--------|-------|
-| Full CE test suite | ~4.3 s (746 tests) |
+| Full CE test suite | ~4.3 s (746 tests, measured on rc.1; rc.3 has 835) |
 | Event retention | 500 events (bounded, configurable) |
 | Checkpoint size | ~7–35 KB serialized, grows with history |
 | Godot render (demo) | ~145 FPS |
